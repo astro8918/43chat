@@ -3,15 +3,15 @@ import { useApp } from '../context/AppContext'
 import MessageCard from '../components/MessageCard'
 import InputBox from '../components/InputBox'
 import AIConfirmationModal from '../components/AIConfirmationModal'
-import { parseAICommand } from '../utils/aiDetection'
+import { parseAICommandAdvanced, generateAIPlan, generateAIMessage, generateTargetReply, type AICommand } from '../utils/aiDetection'
 import { mockContacts } from '../data/mockData'
-import type { Schedule, Task } from '../types'
+import type { Schedule, Task, ChatMessage } from '../types'
 
 const HomePage: React.FC = () => {
   const { state, actions } = useApp()
   const [showOtherUpdates, setShowOtherUpdates] = useState(false)
   const [showAIModal, setShowAIModal] = useState(false)
-  const [aiCommand, setAICommand] = useState('')
+  const [parsedCommand, setParsedCommand] = useState<AICommand | null>(null)
 
   const handleMessageAction = (messageId: string, action: string) => {
     actions.handleMessageAction(messageId, action)
@@ -34,26 +34,84 @@ const HomePage: React.FC = () => {
   }
 
   const handleAICommand = (command: string) => {
-    setAICommand(command)
+    // 解析 AI 指令（首页没有当前对话上下文）
+    const cmd = parseAICommandAdvanced(command)
+    setParsedCommand(cmd)
     setShowAIModal(true)
   }
 
   const handleAIConfirm = () => {
-    console.log('执行AI指令:', aiCommand)
-    actions.sendMessage({
-      target: '@AI',
-      content: aiCommand,
-      isAICommand: true
-    })
+    if (!parsedCommand || parsedCommand.targets.length === 0) {
+      alert('无法识别目标联系人，请在指令中明确提到对方名字')
+      setShowAIModal(false)
+      setParsedCommand(null)
+      return
+    }
+
     setShowAIModal(false)
-    setAICommand('')
-    // 这里可以模拟AI执行过程
-    alert('AI指令已提交！正在执行...')
+
+    // 对每个目标执行 AI 操作
+    parsedCommand.targets.forEach((target, index) => {
+      setTimeout(() => {
+        executeAICrossChat(target, parsedCommand)
+      }, index * 500) // 每个目标延迟500ms，模拟依次处理
+    })
+
+    setParsedCommand(null)
+  }
+
+  // 执行跨对话的 AI 操作
+  const executeAICrossChat = (target: AICommand['targets'][0], command: AICommand) => {
+    // 1. 在目标对话中显示 AI 正在处理
+    const aiThinkingMessage: ChatMessage = {
+      id: Date.now().toString(),
+      sender: 'ai',
+      content: `🤖 AI正在代你处理："${command.intent}"`,
+      timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+      isAISuggestion: true
+    }
+    actions.addChatMessage(target.id, aiThinkingMessage)
+
+    // 2. 2秒后，AI 生成并发送消息
+    setTimeout(() => {
+      const aiMessage = generateAIMessage(command)
+      const aiGeneratedMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'me',
+        content: aiMessage,
+        timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+      }
+      actions.addChatMessage(target.id, aiGeneratedMessage)
+
+      // 3. 1秒后显示 AI 已发送标识
+      setTimeout(() => {
+        const aiSentIndicator: ChatMessage = {
+          id: (Date.now() + 2).toString(),
+          sender: 'ai',
+          content: `✓ AI已代你发送给 ${target.name}`,
+          timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+          isAISuggestion: true
+        }
+        actions.addChatMessage(target.id, aiSentIndicator)
+
+        // 4. 2秒后模拟对方回复
+        setTimeout(() => {
+          const targetReply = generateTargetReply(aiMessage, target)
+          const otherReply: ChatMessage = {
+            id: (Date.now() + 3).toString(),
+            sender: 'other',
+            content: targetReply,
+            timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+          }
+          actions.addChatMessage(target.id, otherReply)
+        }, 2000)
+      }, 1000)
+    }, 2000)
   }
 
   const handleAICancel = () => {
     setShowAIModal(false)
-    setAICommand('')
+    setParsedCommand(null)
   }
 
   return (
@@ -163,10 +221,10 @@ const HomePage: React.FC = () => {
       />
 
       {/* AI确认弹窗 */}
-      {showAIModal && (
+      {showAIModal && parsedCommand && (
         <AIConfirmationModal
-          command={aiCommand}
-          plan={parseAICommand(aiCommand)}
+          command={parsedCommand.content}
+          plan={generateAIPlan(parsedCommand)}
           onConfirm={handleAIConfirm}
           onCancel={handleAICancel}
         />
