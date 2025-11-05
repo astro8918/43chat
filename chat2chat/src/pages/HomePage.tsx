@@ -4,6 +4,7 @@ import MessageCard from '../components/MessageCard'
 import InputBox from '../components/InputBox'
 import AIConfirmationModal from '../components/AIConfirmationModal'
 import { parseAICommand } from '../utils/aiDetection'
+import { mockContacts } from '../data/mockData'
 import type { Schedule, Task } from '../types'
 
 const HomePage: React.FC = () => {
@@ -14,6 +15,17 @@ const HomePage: React.FC = () => {
 
   const handleMessageAction = (messageId: string, action: string) => {
     actions.handleMessageAction(messageId, action)
+  }
+
+  const handleSmartButtonAction = (messageId: string, action: string) => {
+    // 查找消息对应的联系人ID
+    const message = state.messages.find(m => m.id === messageId) || state.otherUpdates.find(m => m.id === messageId)
+    if (message) {
+      const contact = mockContacts.find(c => c.name === message.from)
+      if (contact) {
+        actions.handleSmartButtonAction(messageId, action, contact.id)
+      }
+    }
   }
 
   const handleScheduleAction = (scheduleId: string, action: string) => {
@@ -85,6 +97,7 @@ const HomePage: React.FC = () => {
                   key={message.id}
                   message={message}
                   onAction={(action) => handleMessageAction(message.id, action)}
+                  onSmartAction={(action) => handleSmartButtonAction(message.id, action)}
                 />
               ))}
             </div>
@@ -133,6 +146,7 @@ const HomePage: React.FC = () => {
                     key={message.id}
                     message={message}
                     onAction={(action) => handleMessageAction(message.id, action)}
+                    onSmartAction={(action) => handleSmartButtonAction(message.id, action)}
                   />
                 ))}
               </div>

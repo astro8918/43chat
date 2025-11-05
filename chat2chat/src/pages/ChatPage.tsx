@@ -1,20 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useApp } from '../context/AppContext'
 import InputBox from '../components/InputBox'
+import AIConfirmationModal from '../components/AIConfirmationModal'
 import type { ChatMessage } from '../types'
 
 const ChatPage: React.FC = () => {
   const { state, actions } = useApp()
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [showAIModal, setShowAIModal] = useState(false)
+  const [aiReplyContent, setAIReplyContent] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  // 获取聊天记录
+  // 从 AppContext 获取并同步聊天记录
   useEffect(() => {
     if (state.currentChat) {
       const history = actions.getChatMessages(state.currentChat.id)
       setMessages(history)
     }
-  }, [state.currentChat, actions])
+  }, [state.currentChat, state.chatHistories, actions])
 
   // 自动滚动到底部
   useEffect(() => {
@@ -22,28 +25,97 @@ const ChatPage: React.FC = () => {
   }, [messages])
 
   const handleSendMessage = (message: { target: string; content: string; isAICommand: boolean }) => {
-    // 添加新消息到聊天记录
-    const newMessage: ChatMessage = {
-      id: Date.now().toString(),
-      sender: 'me',
-      content: message.content,
-      timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-    }
+    if (!state.currentChat) return
 
-    setMessages((prev) => [...prev, newMessage])
-
-    // 模拟对方回复
-    setTimeout(() => {
-      const replyMessage: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        sender: 'other',
-        content: '好的，收到了！',
+    if (message.isAICommand) {
+      // AI 代为回复
+      setAIReplyContent(message.content)
+      setShowAIModal(true)
+    } else {
+      // 直接发送消息
+      const newMessage: ChatMessage = {
+        id: Date.now().toString(),
+        sender: 'me',
+        content: message.content,
         timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
       }
-      setMessages((prev) => [...prev, replyMessage])
-    }, 1000)
+
+      // 添加到 AppContext
+      actions.addChatMessage(state.currentChat.id, newMessage)
+
+      // 模拟对方回复
+      setTimeout(() => {
+        const replyMessage: ChatMessage = {
+          id: (Date.now() + 1).toString(),
+          sender: 'other',
+          content: '好的，收到了！',
+          timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+        }
+        actions.addChatMessage(state.currentChat!.id, replyMessage)
+      }, 1000)
+    }
 
     actions.sendMessage(message)
+  }
+
+  const handleAIReplyConfirm = () => {
+    if (!state.currentChat) return
+
+    // 1. 显示"AI正在代为回复"的提示
+    const aiThinkingMessage: ChatMessage = {
+      id: Date.now().toString(),
+      sender: 'ai',
+      content: `🤖 AI正在代为回复："${aiReplyContent}"`,
+      timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+      isAISuggestion: true
+    }
+    actions.addChatMessage(state.currentChat.id, aiThinkingMessage)
+
+    setShowAIModal(false)
+
+    // 2. 模拟 AI 思考和生成回复的过程（2秒后）
+    setTimeout(() => {
+      // AI 生成的回复内容
+      const aiGeneratedReply = generateAIReply(aiReplyContent)
+
+      const aiGeneratedMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'me',
+        content: aiGeneratedReply,
+        timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+      }
+      actions.addChatMessage(state.currentChat!.id, aiGeneratedMessage)
+
+      // 3. 显示 AI 代为发送的标识（3秒后）
+      setTimeout(() => {
+        const aiSentIndicator: ChatMessage = {
+          id: (Date.now() + 2).toString(),
+          sender: 'ai',
+          content: '✓ AI已代为发送上述消息',
+          timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+          isAISuggestion: true
+        }
+        actions.addChatMessage(state.currentChat!.id, aiSentIndicator)
+
+        // 4. 模拟对方回复（4秒后）
+        setTimeout(() => {
+          const otherReply: ChatMessage = {
+            id: (Date.now() + 3).toString(),
+            sender: 'other',
+            content: generateOtherReply(aiGeneratedReply),
+            timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+          }
+          actions.addChatMessage(state.currentChat!.id, otherReply)
+        }, 1000)
+      }, 1000)
+    }, 2000)
+
+    setAIReplyContent('')
+  }
+
+  const handleAIReplyCancel = () => {
+    setShowAIModal(false)
+    setAIReplyContent('')
   }
 
   const handleSendSuggestedReply = (reply: string) => {
@@ -107,7 +179,29 @@ const ChatPage: React.FC = () => {
         placeholder="说点什么..."
         defaultTarget={`@${state.currentChat.name}`}
         onSend={handleSendMessage}
+        onAICommand={(command) => {
+          setAIReplyContent(command)
+          setShowAIModal(true)
+        }}
       />
+
+      {/* AI 代为回复确认弹窗 */}
+      {showAIModal && (
+        <AIConfirmationModal
+          command={`让AI代为回复：${aiReplyContent}`}
+          plan={{
+            steps: [
+              'AI 分析对话内容和上下文',
+              `根据你的意图生成合适的回复`,
+              `代你发送给 ${state.currentChat.name}`,
+              '等待对方回复并通知你'
+            ],
+            targets: [`@${state.currentChat.name}`]
+          }}
+          onConfirm={handleAIReplyConfirm}
+          onCancel={handleAIReplyCancel}
+        />
+      )}
     </div>
   )
 }
@@ -157,7 +251,7 @@ const AISuggestionCard: React.FC<{
         <div className="flex items-start gap-2 mb-2">
           <span className="text-xl">💡</span>
           <div className="flex-1">
-            <p className="text-sm font-medium text-blue-900 mb-1">AI建议</p>
+            <p className="text-sm font-medium text-blue-900 mb-1">AI 提示</p>
             <p className="text-sm text-gray-700">{message.content}</p>
           </div>
         </div>
@@ -183,6 +277,39 @@ const AISuggestionCard: React.FC<{
       </div>
     </div>
   )
+}
+
+// 生成 AI 回复内容
+const generateAIReply = (userIntent: string): string => {
+  // 简单的关键词匹配生成回复
+  if (userIntent.includes('同意') || userIntent.includes('好') || userIntent.includes('可以')) {
+    return '好的，没问题！我很乐意帮忙。'
+  } else if (userIntent.includes('拒绝') || userIntent.includes('不行') || userIntent.includes('没空')) {
+    return '不好意思，那天可能没空，下次吧。'
+  } else if (userIntent.includes('时间') || userIntent.includes('什么时候')) {
+    return '我看看日程，明天下午3点之后都可以，你那边呢？'
+  } else if (userIntent.includes('在哪') || userIntent.includes('地点')) {
+    return '在原来那个地方见面怎么样？'
+  } else if (userIntent.includes('谢谢') || userIntent.includes('感谢')) {
+    return '不客气，应该的！'
+  } else {
+    return `好的，关于"${userIntent}"，我觉得可以这样安排。`
+  }
+}
+
+// 生成对方的回复
+const generateOtherReply = (myMessage: string): string => {
+  if (myMessage.includes('好的') || myMessage.includes('没问题')) {
+    return '太好了！那就这么说定了👍'
+  } else if (myMessage.includes('不好意思') || myMessage.includes('没空')) {
+    return '没关系，那就改天吧'
+  } else if (myMessage.includes('明天下午3点')) {
+    return '可以啊，那我们3点见！'
+  } else if (myMessage.includes('原来那个地方')) {
+    return '好的，老地方见！'
+  } else {
+    return '收到，谢谢！'
+  }
 }
 
 export default ChatPage

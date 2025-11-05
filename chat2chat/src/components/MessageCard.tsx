@@ -4,9 +4,10 @@ import type { Message } from '../types'
 interface MessageCardProps {
   message: Message
   onAction: (action: string) => void
+  onSmartAction?: (action: string) => void
 }
 
-const MessageCard: React.FC<MessageCardProps> = ({ message, onAction }) => {
+const MessageCard: React.FC<MessageCardProps> = ({ message, onAction, onSmartAction }) => {
   return (
     <div className="bg-white p-4 rounded-lg border border-gray-200 mb-3 shadow-sm hover:shadow-md transition-shadow">
       <div className="flex items-start gap-3">
@@ -42,7 +43,7 @@ const MessageCard: React.FC<MessageCardProps> = ({ message, onAction }) => {
             {message.smartButtons.map((btn) => (
               <button
                 key={btn.action}
-                onClick={() => onAction(btn.action)}
+                onClick={() => onSmartAction ? onSmartAction(btn.action) : onAction(btn.action)}
                 className={`
                   px-4 py-2 rounded-lg font-medium transition-colors text-sm
                   ${
