@@ -212,35 +212,70 @@ const ChatPage: React.FC = () => {
 // 消息气泡组件
 const MessageBubble: React.FC<{ message: ChatMessage }> = ({ message }) => {
   const isMe = message.sender === 'me'
+  const isOther = message.sender === 'other'
   const isAI = message.sender === 'ai'
 
   if (isAI) {
     return null // AI消息在 AISuggestionCard 中显示
   }
 
-  return (
-    <div className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-      <div
-        className={`
-          max-w-[70%] px-4 py-3 rounded-2xl
-          ${
-            isMe
-              ? 'bg-blue-500 text-white rounded-br-sm'
-              : 'bg-white text-gray-900 rounded-bl-sm border border-gray-200'
-          }
-        `}
-      >
-        <p className="text-sm leading-relaxed">{message.content}</p>
-        <p
-          className={`text-xs mt-1 ${
-            isMe ? 'text-blue-100' : 'text-gray-500'
-          }`}
-        >
-          {message.timestamp}
-        </p>
+  // 用户发送的消息（可能是AI代发或AI指令）
+  if (isMe) {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[70%]">
+          {/* AI指令消息 - 显示为普通用户消息但带有特殊标识 */}
+          {message.isCommand ? (
+            <div className="px-4 py-3 rounded-2xl bg-gray-100 text-gray-700 rounded-br-sm border border-gray-300">
+              <p className="text-sm leading-relaxed">{message.content}</p>
+              <p className="text-xs mt-1 text-gray-500">{message.timestamp}</p>
+            </div>
+          ) : (
+            <div className="px-4 py-3 rounded-2xl bg-blue-500 text-white rounded-br-sm">
+              <p className="text-sm leading-relaxed">{message.content}</p>
+              <div className="flex items-center justify-between gap-2 mt-1">
+                <p className="text-xs text-blue-100">{message.timestamp}</p>
+                {/* AI代发标识 */}
+                {message.sentByAI && (
+                  <span className="text-xs text-blue-100 bg-blue-600 px-2 py-0.5 rounded-full flex items-center gap-1">
+                    🤖 由AI代发
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
+
+  // 对方发送的消息（群聊需要显示头像和名字）
+  if (isOther) {
+    return (
+      <div className="flex justify-start">
+        <div className="flex items-start gap-2 max-w-[70%]">
+          {/* 群聊中显示头像 */}
+          {message.senderName && message.avatar && (
+            <div className="w-8 h-8 flex-shrink-0 bg-gray-200 rounded-full flex items-center justify-center text-lg">
+              {message.avatar}
+            </div>
+          )}
+          <div className="flex-1">
+            {/* 群聊中显示发送者名字 */}
+            {message.senderName && (
+              <p className="text-xs text-gray-500 mb-1 ml-1">{message.senderName}</p>
+            )}
+            <div className="px-4 py-3 rounded-2xl bg-white text-gray-900 rounded-bl-sm border border-gray-200">
+              <p className="text-sm leading-relaxed">{message.content}</p>
+              <p className="text-xs mt-1 text-gray-500">{message.timestamp}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return null
 }
 
 // AI建议卡片组件
@@ -249,34 +284,33 @@ const AISuggestionCard: React.FC<{
   onSend: (reply: string) => void
 }> = ({ message, onSend }) => {
   return (
-    <div className="flex justify-center">
-      <div className="max-w-md w-full bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-lg p-4 shadow-sm">
-        <div className="flex items-start gap-2 mb-2">
-          <span className="text-xl">💡</span>
-          <div className="flex-1">
-            <p className="text-sm font-medium text-blue-900 mb-1">AI 提示</p>
-            <p className="text-sm text-gray-700">{message.content}</p>
+    <div className="flex justify-center px-4">
+      <div className="max-w-md w-full bg-blue-50 border-l-4 border-blue-400 rounded-lg p-4 shadow-sm">
+        <div className="flex items-start gap-3">
+          <span className="text-2xl flex-shrink-0">💡</span>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm text-blue-900 leading-relaxed">{message.content}</p>
+
+            {message.suggestedReply && (
+              <div className="mt-3 pt-3 border-t border-blue-200">
+                <p className="text-xs text-blue-700 font-medium mb-2">建议回复：</p>
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 bg-white border border-blue-200 rounded-lg p-3 text-sm text-gray-800">
+                    {message.suggestedReply}
+                  </div>
+                  <button
+                    onClick={() => onSend(message.suggestedReply!)}
+                    className="px-4 py-2 bg-blue-500 text-white rounded-lg text-sm font-medium hover:bg-blue-600 transition-colors flex-shrink-0"
+                  >
+                    发送
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <p className="text-xs text-blue-600 mt-2 opacity-70">{message.timestamp}</p>
           </div>
         </div>
-
-        {message.suggestedReply && (
-          <div className="mt-3 pt-3 border-t border-blue-200">
-            <p className="text-xs text-gray-600 mb-2">建议回复：</p>
-            <div className="flex items-start gap-2">
-              <div className="flex-1 bg-white rounded-lg p-3 text-sm text-gray-800">
-                {message.suggestedReply}
-              </div>
-              <button
-                onClick={() => onSend(message.suggestedReply!)}
-                className="px-4 py-2 bg-blue-500 text-white rounded-lg text-sm font-medium hover:bg-blue-600 transition-colors flex-shrink-0"
-              >
-                发送
-              </button>
-            </div>
-          </div>
-        )}
-
-        <p className="text-xs text-gray-500 mt-2">{message.timestamp}</p>
       </div>
     </div>
   )

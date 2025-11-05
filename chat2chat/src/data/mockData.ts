@@ -40,6 +40,22 @@ export const mockSchedules: Schedule[] = [
 
 export const mockMessages: Message[] = [
   {
+    id: 'family-1',
+    from: '家人群',
+    type: 'group',
+    avatar: '👥',
+    summary: '妈妈在问你周末回不回家',
+    timestamp: '2小时前',
+    aiSuggestion: '你周末没有安排，建议回家',
+    smartButtons: [
+      { label: '快速回复', action: 'quick-reply', type: 'primary' }
+    ],
+    fixedButtons: [
+      { label: '查看', action: 'view' },
+      { label: '稍后', action: 'later' }
+    ]
+  },
+  {
     id: '1',
     from: '李明',
     type: 'private',
@@ -115,6 +131,70 @@ export const mockContacts: Contact[] = [
   { id: 'ai', name: 'AI助手', type: 'ai', avatar: '🤖' }
 ]
 
+// 家人群完整对话历史
+export const familyGroupChatHistory: ChatMessage[] = [
+  {
+    id: 'family-msg-1',
+    sender: 'other',
+    senderName: '妈妈',
+    avatar: '👩',
+    content: '儿子，周末回不回家？',
+    timestamp: '12:30'
+  },
+  {
+    id: 'family-msg-2',
+    sender: 'other',
+    senderName: '爸爸',
+    avatar: '👨',
+    content: '好久没回来了',
+    timestamp: '12:32'
+  },
+  {
+    id: 'family-msg-3',
+    sender: 'ai',
+    content: '💡 检测到家人在询问周末安排，你周末没有其他安排，建议回家看看',
+    timestamp: '12:33',
+    isAISuggestion: true,
+    suggestedReply: '好的妈，周六回去'
+  },
+  {
+    id: 'family-msg-4',
+    sender: 'me',
+    content: '@AI 帮我跟家人说我周末有事不能回去了',
+    timestamp: '12:35',
+    isCommand: true
+  },
+  {
+    id: 'family-msg-5',
+    sender: 'ai',
+    content: '🤖 AI正在代你处理："告知家人周末不能回家"',
+    timestamp: '12:35',
+    isAISuggestion: true
+  },
+  {
+    id: 'family-msg-6',
+    sender: 'me',
+    content: '妈，这周末可能回不去了，公司临时安排了个项目需要加班处理。下周末一定回去看你们！',
+    timestamp: '12:37',
+    sentByAI: true
+  },
+  {
+    id: 'family-msg-7',
+    sender: 'ai',
+    content: '✓ AI已代你发送给家人群',
+    timestamp: '12:37',
+    isAISuggestion: true
+  },
+  {
+    id: 'family-msg-8',
+    sender: 'other',
+    senderName: '妈妈',
+    avatar: '👩',
+    content: '好的，工作要紧。注意身体，别太累了',
+    timestamp: '12:39'
+  }
+]
+
 // 根据联系人ID获取聊天历史
 export const getChatHistory = (contactId: string): ChatMessage[] => {
   const chatHistories: Record<string, ChatMessage[]> = {
@@ -162,28 +242,9 @@ export const getChatHistory = (contactId: string): ChatMessage[] => {
         suggestedReply: '好的，我明天带过来'
       }
     ],
-    '4': [ // 家人群
-      {
-        id: '1',
-        sender: 'other',
-        content: '妈妈：儿子，周末回不回家？',
-        timestamp: '12:30'
-      },
-      {
-        id: '2',
-        sender: 'other',
-        content: '爸爸：好久没回来了',
-        timestamp: '12:32'
-      },
-      {
-        id: '3',
-        sender: 'ai',
-        content: '💡 你周末没有安排，建议回家',
-        timestamp: '12:33',
-        isAISuggestion: true,
-        suggestedReply: '好的，周六回去'
-      }
-    ]
+    '4': familyGroupChatHistory, // 家人群 - 使用完整的对话历史
+    '5': [], // 同学群
+    '6': []  // 工作群
   }
 
   return chatHistories[contactId] || []

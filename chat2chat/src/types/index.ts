@@ -59,10 +59,14 @@ export interface Contact {
 export interface ChatMessage {
   id: string
   sender: MessageSender
+  senderName?: string  // 群聊中的发送者名称
   content: string
   timestamp: string
-  isAISuggestion?: boolean
-  suggestedReply?: string
+  avatar?: string  // 群聊中的发送者头像
+  isAISuggestion?: boolean  // 是否是AI建议（仅自己可见）
+  suggestedReply?: string  // AI建议的回复内容
+  sentByAI?: boolean  // 是否由AI代发
+  isCommand?: boolean  // 是否是用户输入的AI指令
 }
 
 // AI 执行计划
